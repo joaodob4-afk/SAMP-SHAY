@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -48,7 +50,7 @@ private fun SampShayHome() {
 
     Surface(Modifier.fillMaxSize(), color = Background) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -85,7 +87,7 @@ private fun SampShayHome() {
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Os servidores ficam salvos apenas neste aparelho. A conexão multiplayer depende da integração e validação de um cliente SA-MP compatível.",
                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp

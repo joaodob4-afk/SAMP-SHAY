@@ -1,9 +1,14 @@
 package com.shaysamp.mobile
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +55,24 @@ private fun SampShayHome() {
         runCatching { NativeClientBridge.nativeBuildStatus() }
             .getOrElse { "Núcleo nativo indisponível nesta compilação." }
     }
+    var gameFolderUri by rememberSaveable {
+        mutableStateOf(context.getSharedPreferences("samp_shay", Context.MODE_PRIVATE).getString("game_folder_uri", null))
+    }
+    var gameFolderStatus by rememberSaveable {
+        mutableStateOf(if (gameFolderUri == null) "Selecione a pasta onde você guardou os arquivos do GTA." else "Pasta selecionada. Toque em verificar para analisar os arquivos.")
+    }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            gameFolderUri = uri.toString()
+            context.getSharedPreferences("samp_shay", Context.MODE_PRIVATE).edit()
+                .putString("game_folder_uri", uri.toString()).apply()
+            gameFolderStatus = "Pasta selecionada. Toque em verificar para analisar os arquivos."
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = Background) {
         Column(
@@ -71,6 +93,23 @@ private fun SampShayHome() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("SEUS SERVIDORES (" + servers.size + ")", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { showAddDialog = true }) { Text("＋ ADICIONAR", color = Accent, fontWeight = FontWeight.Bold) }
+            }
+            Surface(Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ARQUIVOS DO GTA 2.10", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Escolha uma pasta com os arquivos de uma cópia legítima do jogo. A seleção fica no aparelho; nenhum arquivo é enviado.", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(gameFolderStatus, color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { folderPicker.launch(null) }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                            Text(if (gameFolderUri == null) "ESCOLHER PASTA" else "TROCAR PASTA", color = Color(0xFF10170B), fontWeight = FontWeight.Bold)
+                        }
+                        if (gameFolderUri != null) {
+                            OutlinedButton(onClick = {
+                                gameFolderStatus = inspectGameFolder(context, Uri.parse(gameFolderUri!!))
+                            }) { Text("VERIFICAR") }
+                        }
+                    }
+                }
             }
             if (servers.isEmpty()) {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
@@ -161,6 +200,54 @@ private fun AddServerDialog(onDismiss: () -> Unit, onSave: (SampServer) -> Unit)
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("CANCELAR") } }
     )
+}
+
+
+private fun inspectGameFolder(context: Context, treeUri: Uri): String {
+    return runCatching {
+        val resolver = context.contentResolver
+        val pending = ArrayDeque<Pair<String, Int>>()
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        pending.add(rootId to 0)
+        val found = linkedSetOf<String>()
+        var visited = 0
+
+        while (pending.isNotEmpty() && visited < 1000) {
+            val (parentId, depth) = pending.removeFirst()
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+            resolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val typeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                while (cursor.moveToNext() && visited < 1000) {
+                    visited++
+                    val id = cursor.getString(idColumn)
+                    val name = cursor.getString(nameColumn) ?: ""
+                    val mime = cursor.getString(typeColumn)
+                    if (name.equals("libGTASA.so", ignoreCase = true) ||
+                        name.matches(Regex("main\\.[0-9]+\\.com\\.rockstargames\\.gtasa\\.obb", RegexOption.IGNORE_CASE)) ||
+                        name.equals("gta_sa.set", ignoreCase = true)
+                    ) found.add(name)
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR && depth < 4) {
+                        pending.add(id to depth + 1)
+                    }
+                }
+            }
+        }
+
+        when {
+            found.isEmpty() -> "A pasta foi lida ($visited itens), mas não encontrei nomes de arquivos GTA conhecidos. Verifique se escolheu a pasta correta."
+            else -> "Encontrei: " + found.joinToString(", ") + ". Isso é uma identificação inicial; ainda não confirma versão 2.10 nem compatibilidade."
+        }
+    }.getOrElse { "Não consegui ler essa pasta: ${it.message ?: "acesso indisponível"}. Escolha novamente uma pasta acessível." }
 }
 
 private fun loadServers(context: Context): List<SampServer> {

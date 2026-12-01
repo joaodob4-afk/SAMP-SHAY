@@ -46,6 +46,10 @@ class MainActivity : ComponentActivity() {
 private fun SampShayHome() {
     val context = LocalContext.current
     val servers = remember { mutableStateListOf<SampServer>().apply { addAll(loadServers(context)) } }
+    val nativeStatus = remember {
+        runCatching { NativeClientBridge.nativeBuildStatus() }
+            .getOrElse { "Núcleo nativo indisponível nesta compilação." }
+    }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = Background) {
@@ -89,8 +93,12 @@ private fun SampShayHome() {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Os servidores ficam salvos apenas neste aparelho. A conexão multiplayer depende da integração e validação de um cliente SA-MP compatível.",
+                "Os servidores ficam salvos apenas neste aparelho. A conexão multiplayer ainda está em desenvolvimento.",
                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+            Text(
+                nativeStatus,
+                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
             )
         }
     }

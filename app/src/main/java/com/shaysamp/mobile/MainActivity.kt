@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -50,6 +53,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SampShayHome() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val servers = remember { mutableStateListOf<SampServer>().apply { addAll(loadServers(context)) } }
     val nativeStatus = remember {
         runCatching { NativeClientBridge.nativeBuildStatus() }
@@ -62,6 +66,7 @@ private fun SampShayHome() {
         mutableStateOf(if (gameFolderUri == null) "Selecione a pasta onde você guardou os arquivos do GTA." else "Pasta selecionada. Toque em verificar para analisar os arquivos.")
     }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var isCheckingGameFolder by rememberSaveable { mutableStateOf(false) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -104,9 +109,23 @@ private fun SampShayHome() {
                             Text(if (gameFolderUri == null) "ESCOLHER PASTA" else "TROCAR PASTA", color = Color(0xFF10170B), fontWeight = FontWeight.Bold)
                         }
                         if (gameFolderUri != null) {
-                            OutlinedButton(onClick = {
-                                gameFolderStatus = inspectGameFolder(context, Uri.parse(gameFolderUri!!))
-                            }) { Text("VERIFICAR") }
+                            OutlinedButton(
+                                enabled = !isCheckingGameFolder,
+                                onClick = {
+                                    val selectedUri = gameFolderUri?.let(Uri::parse) ?: return@OutlinedButton
+                                    coroutineScope.launch {
+                                        isCheckingGameFolder = true
+                                        gameFolderStatus = "Verificando arquivos..."
+                                        try {
+                                            gameFolderStatus = withContext(Dispatchers.IO) {
+                                                inspectGameFolder(context, selectedUri)
+                                            }
+                                        } finally {
+                                            isCheckingGameFolder = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (isCheckingGameFolder) "VERIFICANDO..." else "VERIFICAR") }
                         }
                     }
                 }
@@ -237,7 +256,7 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
                         name.equals("gta_sa.set", ignoreCase = true)
                     ) found.add(name)
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR && depth < 4) {
-                        pending.add(id to depth + 1)
+                        pending.add(id to (depth + 1))
                     }
                 }
             }

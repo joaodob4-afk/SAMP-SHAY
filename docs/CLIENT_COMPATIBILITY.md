@@ -21,10 +21,12 @@ O SAMP SHAY terá interface própria e utilizará um cliente multiplayer existen
 
 ### XiaoNiaoa/samp-mobile
 
-- Resultado de pesquisa recente descrevia um cliente GTA Android 2.10, ARM32/ARM64 e GPL-3.0.
-- Na verificação direta atual, GitHub respondeu 404 para o repositório. Portanto, o código, a licença e os avisos não puderam ser auditados diretamente.
-- O README indexado descrevia um aplicativo completo com launcher próprio, código nativo e preparação dos arquivos do jogo, não uma biblioteca simples. Também descrevia modos de build que podem empacotar dados proprietários do GTA, que não devem ser redistribuídos.
-- Conclusão: não tratar como candidato disponível nem como licença confirmada enquanto o repositório não estiver acessível para auditoria.
+- Repositório: https://github.com/XiaoNiaoa/samp-mobile
+- A página pública indexada atualmente identifica o projeto como cliente SA-MP para GTA Android 2.10, com launcher Java, biblioteca nativa C++ `libSAMPMOBILE.so` e builds ARM64/ARM32.
+- A mesma página lista `LICENSE`, `NOTICE` e `third_party/licenses`, e declara GPL-3.0 para o código original e modificado. Isso é um sinal positivo de transparência de licença, mas ainda não equivale a uma auditoria do texto integral da licença, dos avisos e das dependências.
+- O README indexado descreve o uso de arquivos GTA 2.10 fornecidos pelo próprio usuário e modos de build que podem empacotar dados proprietários do GTA. Esses APKs/pacotes com dados proprietários não devem ser redistribuídos.
+- Na consulta direta feita para esta revisão, a API e a página do GitHub responderam 404. Assim, não foi possível conferir os arquivos do projeto, confirmar o conteúdo de `LICENSE`/ `NOTICE`, examinar o manifesto ou verificar se existe uma intent/API pública para receber IP, porta e nickname.
+- Conclusão: é o candidato mais promissor encontrado até agora em relação à versão 2.10 e à declaração de licença, mas permanece **em avaliação**. Não copiar nem incorporar código até conseguir auditar os arquivos reais, os avisos e as dependências, e confirmar a compatibilidade jurídica da integração.
 
 ### SA-MP-Android/App
 
@@ -56,4 +58,4 @@ O SAMP SHAY terá interface própria e utilizará um cliente multiplayer existen
 
 ## Status
 
-GTA Android 2.10 permanece como referência de desenvolvimento. **Ainda não há cliente aprovado para integração.** O kuzia15/SAMP-Mobile serve como referência técnica de 2.10, mas a licença e as permissões impedem adotá-lo sem esclarecimentos. O SAMP SHAY continua sendo a fundação do launcher, sem conexão multiplayer funcional.
+GTA Android 2.10 permanece como referência de desenvolvimento. **Ainda não há cliente aprovado para integração.** O XiaoNiaoa/samp-mobile passou a ser o candidato mais promissor pela declaração pública de GPL-3.0 e suporte 2.10, mas o acesso direto ainda falha e não foi possível auditar os arquivos de licença, dependências, manifesto ou API de inicialização. O kuzia15/SAMP-Mobile continua apenas como referência técnica de 2.10, sem aprovação para adoção. O SAMP SHAY continua sendo a fundação do launcher, sem conexão multiplayer funcional.

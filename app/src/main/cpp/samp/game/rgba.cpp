@@ -5,7 +5,7 @@
     Do not delete this comment block. Respect others' work!
 */
 
-#include "RGBA.h"
+#include "rgba.h"
 #include "common.h"
 
 CRGBA::CRGBA(RwRGBAReal rgba) :
@@ -20,19 +20,12 @@ CRGBA::CRGBA(RwRGBAReal rgba) :
 
 void CRGBA::RainbowCycle(uint32 t) {
     const uint32_t period = 4000;
-
-    // ��������� ��������� ����� � ������ �������
     uint32_t timeElapsed = t % period;
-
-    // ��������� �������� � ������� �� 0 �� 1
     double progress = static_cast<double>(timeElapsed) / static_cast<double>(period);
-
-    // ���������� sin ��� �������� �������� ����� �������
-    double angle = progress * 2 * M_PI; // ����������� �������� � ���� (0 - 2?)
-    r = sin(angle + 0) * 127 + 128; // ���������� ���������� �����
+    double angle = progress * 2 * M_PI;
+    r = sin(angle + 0) * 127 + 128;
     g = sin(angle + 2 * M_PI / 3) * 127 + 128;
     b = sin(angle + 4 * M_PI / 3) * 127 + 128;
-
 }
 
 void CRGBA::Set(uint8_t red, uint8_t green, uint8_t blue) {
@@ -49,8 +42,8 @@ void CRGBA::Set(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha) {
 void CRGBA::Set(uint32_t intValue) {
     r = (uint8_t)(intValue >> 24);
     g = (uint8_t)(intValue >> 16);
-    b = (uint8_t)(intValue >> 8 );
-    a = (uint8_t)(intValue >> 0 );
+    b = (uint8_t)(intValue >> 8);
+    a = (uint8_t)(intValue >> 0);
 }
 
 void CRGBA::Set(const CRGBA& rhs) {
@@ -65,25 +58,24 @@ void CRGBA::Set(const RwRGBA& rwcolor) {
     Set(rwcolor.red, rwcolor.green, rwcolor.blue, rwcolor.alpha);
 }
 
-uint32_t CRGBA::ToInt() const { // RGBA (msb(r) -> lsb(a))
+uint32_t CRGBA::ToInt() const {
     return a | (b << 8) | (g << 16) | (r << 24);
 }
 
 uint32_t CRGBA::ToIntARGB() const {
     return b | (g << 8) | (r << 16) | (a << 24);
 }
+
 #include <random>
 CRGBA CRGBA::RandomColor() {
     CRGBA randomColor;
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_int_distribution<uint8_t> distribution(0, 255);
-
     randomColor.r = distribution(gen);
     randomColor.g = distribution(gen);
     randomColor.b = distribution(gen);
     randomColor.a = 255;
-
     return randomColor;
 }
 

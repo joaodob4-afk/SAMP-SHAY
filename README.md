@@ -6,7 +6,7 @@ Modern **SA-MP 2.10** client for **Grand Theft Auto: San Andreas (Android)**.
 
 ## Features
 
-* ✅ Android **ARM32 and ARM64** support
+* ✅ Android **ARM32 (`armeabi-v7a`) only** support
 * ✅ ShadowHook integration
 * ✅ Support for modern Android devices
 * ✅ Game cache location:
@@ -18,7 +18,7 @@ Modern **SA-MP 2.10** client for **Grand Theft Auto: San Andreas (Android)**.
 ## Requirements
 
 * Android device
-* ARM32 or ARM64 processor
+* ARM32 (`armeabi-v7a`) compatible Android device
 
 ## Installation
 
@@ -46,7 +46,7 @@ Clone the `GTA-2.10` branch:
 git clone --branch GTA-2.10 --single-branch https://github.com/kuzia15/SAMP-Mobile.git
 ```
 
-Open the project in Android Studio and build it using the appropriate ARM32 or ARM64 configuration.
+The GitHub Actions workflow builds the ARM32 APK automatically. The APK is packaged only for `armeabi-v7a`.
 
 ## Project Status
 

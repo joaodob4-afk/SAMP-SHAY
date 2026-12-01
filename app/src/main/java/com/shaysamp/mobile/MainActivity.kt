@@ -69,13 +69,17 @@ private fun SampShayHome() {
     var isCheckingGameFolder by rememberSaveable { mutableStateOf(false) }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            runCatching {
+            val permission = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            gameFolderUri = uri.toString()
-            context.getSharedPreferences("samp_shay", Context.MODE_PRIVATE).edit()
-                .putString("game_folder_uri", uri.toString()).apply()
-            gameFolderStatus = "Pasta selecionada. Toque em verificar para analisar os arquivos."
+            if (permission.isSuccess) {
+                gameFolderUri = uri.toString()
+                context.getSharedPreferences("samp_shay", Context.MODE_PRIVATE).edit()
+                    .putString("game_folder_uri", uri.toString()).apply()
+                gameFolderStatus = "Pasta selecionada. Toque em verificar para analisar os arquivos."
+            } else {
+                gameFolderStatus = "O Android não permitiu manter o acesso a essa pasta. Escolha outra pasta ou tente novamente."
+            }
         }
     }
 

@@ -226,13 +226,15 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
     return runCatching {
         val resolver = context.contentResolver
         val pending = ArrayDeque<Pair<String, Int>>()
-        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
-        pending.add(rootId to 0)
-        val found = linkedSetOf<String>()
+        val visitedIds = hashSetOf<String>()
+        val files = linkedMapOf<String, Pair<String, Uri>>()
+        pending.add(DocumentsContract.getTreeDocumentId(treeUri) to 0)
         var visited = 0
+        var truncated = false
 
-        while (pending.isNotEmpty() && visited < 1000) {
+        while (pending.isNotEmpty()) {
             val (parentId, depth) = pending.removeFirst()
+            if (!visitedIds.add(parentId)) continue
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
             resolver.query(
                 childrenUri,
@@ -246,27 +248,81 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
                 val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val typeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                while (cursor.moveToNext() && visited < 1000) {
+                while (cursor.moveToNext()) {
+                    if (visited >= 3000) {
+                        truncated = true
+                        break
+                    }
                     visited++
-                    val id = cursor.getString(idColumn)
-                    val name = cursor.getString(nameColumn) ?: ""
+                    val id = cursor.getString(idColumn) ?: continue
+                    val name = cursor.getString(nameColumn)?.trim().orEmpty()
+                    if (name.isEmpty()) continue
                     val mime = cursor.getString(typeColumn)
-                    if (name.equals("libGTASA.so", ignoreCase = true) ||
-                        name.matches(Regex("main\\.[0-9]+\\.com\\.rockstargames\\.gtasa\\.obb", RegexOption.IGNORE_CASE)) ||
-                        name.equals("gta_sa.set", ignoreCase = true)
-                    ) found.add(name)
-                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR && depth < 4) {
-                        pending.add(id to (depth + 1))
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (depth < 6) pending.add(id to (depth + 1))
+                    } else {
+                        val key = name.lowercase()
+                        if (key == "libgtasa.so" || key == "libscand.so" ||
+                            key == "libopenal64.so" || key == "libopenal.so" ||
+                            key == "gta_sa.set" || key == "default.dat" ||
+                            key == "gta.dat" || key == "handling.cfg" ||
+                            key == "gta3.img" ||
+                            key.matches(Regex("main\\.[0-9]+\\.com\\.rockstargames\\.gtasa\\.obb"))
+                        ) {
+                            files.putIfAbsent(key, name to DocumentsContract.buildDocumentUriUsingTree(treeUri, id))
+                        }
                     }
                 }
             }
         }
 
-        when {
-            found.isEmpty() -> "A pasta foi lida ($visited itens), mas não encontrei nomes de arquivos GTA conhecidos. Verifique se escolheu a pasta correta."
-            else -> "Encontrei: " + found.joinToString(", ") + ". Isso é uma identificação inicial; ainda não confirma versão 2.10 nem compatibilidade."
+        fun describeElf(file: Pair<String, Uri>?): String {
+            if (file == null) return "não encontrado"
+            val header = ByteArray(20)
+            val bytesRead = resolver.openInputStream(file.second)?.use { it.read(header) } ?: 0
+            if (bytesRead < header.size ||
+                header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
+                header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()
+            ) return "encontrado, mas cabeçalho ELF inválido ou ilegível"
+            val elfClass = header[4].toInt() and 0xff
+            val byteOrder = header[5].toInt() and 0xff
+            if (byteOrder != 1) return "ELF encontrado com formato de bytes não suportado"
+            val machine = (header[18].toInt() and 0xff) or
+                ((header[19].toInt() and 0xff) shl 8)
+            return when {
+                elfClass == 1 && machine == 40 -> "ELF ARM32"
+                elfClass == 2 && machine == 183 -> "ELF ARM64"
+                else -> "ELF encontrado, arquitetura não reconhecida (classe=" + elfClass + ", máquina=" + machine + ")"
+            }
         }
-    }.getOrElse { "Não consegui ler essa pasta: ${it.message ?: "acesso indisponível"}. Escolha novamente uma pasta acessível." }
+
+        val gta = files["libgtasa.so"]
+        val companionNames = listOf("libscand.so", "libopenal64.so", "libopenal.so")
+        val companions = companionNames.mapNotNull { files[it]?.first }
+        val obb = files.values.firstOrNull {
+            it.first.matches(Regex("main\\.[0-9]+\\.com\\.rockstargames\\.gtasa\\.obb", RegexOption.IGNORE_CASE))
+        }?.first
+        val dataFiles = listOf("default.dat", "gta.dat", "handling.cfg", "gta3.img")
+            .filter { files.containsKey(it) }
+
+        buildString {
+            append("Análise preliminar: " + visited + " itens examinados")
+            if (truncated || pending.isNotEmpty()) append(" (limite de busca atingido)")
+            append("\nlibGTASA.so: " + describeElf(gta))
+            append("\nBibliotecas auxiliares encontradas: ")
+            append(if (companions.isEmpty()) "nenhuma das bibliotecas conhecidas" else companions.joinToString(", "))
+            append("\nOBB: " + (obb ?: "não encontrado"))
+            append("\nArquivos de dados soltos: ")
+            append(if (dataFiles.isEmpty()) "nenhum dos nomes conhecidos" else dataFiles.joinToString(", "))
+            append("\n")
+            append(if (gta == null) {
+                "Não encontrei libGTASA.so. Confira se selecionou a pasta correta ou uma pasta extraída do APK."
+            } else {
+                "A presença e a arquitetura foram verificadas apenas para libGTASA.so. Isso não confirma GTA 2.10, integridade, dependências ou inicialização do motor."
+            })
+            append("\nNenhum arquivo foi enviado; somente os primeiros 20 bytes da biblioteca principal foram lidos.")
+        }
+    }.getOrElse { "Não consegui verificar essa pasta: " + (it.message ?: "acesso indisponível") + ". Confira a permissão e tente selecionar novamente." }
 }
 
 private fun loadServers(context: Context): List<SampServer> {

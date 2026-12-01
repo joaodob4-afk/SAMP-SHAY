@@ -1,0 +1,42 @@
+name: Import SAMP-Mobile GTA-2.10
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-samp-mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout empty destination
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import upstream branch into a work branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch GTA-2.10 https://github.com/kuzia15/SAMP-Mobile.git /tmp/samp-mobile
+          git switch -c import/samp-mobile-gta-2.10
+          rsync -a --delete --exclude='.git' /tmp/samp-mobile/ ./
+          rm -f .github/workflows/import-samp-mobile.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import SAMP-Mobile GTA-2.10 source"
+          git push --set-upstream origin import/samp-mobile-gta-2.10
+          gh pr create \
+            --repo "${GITHUB_REPOSITORY}" \
+            --base main \
+            --head import/samp-mobile-gta-2.10 \
+            --title "Import SAMP-Mobile GTA-2.10" \
+            --body "Importa a árvore completa da branch GTA-2.10 do repositório original para iniciar a adaptação do SAMP-SHAY. A configuração ARM32 será revisada em uma etapa separada, após verificar os arquivos nativos e o processo de build."

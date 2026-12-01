@@ -310,7 +310,9 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
 
         val gta = files["libgtasa.so"]
         val companionNames = listOf("libscand.so", "libopenal64.so", "libopenal.so")
-        val companions = companionNames.mapNotNull { files[it]?.first }
+        val companions = companionNames.mapNotNull { name ->
+            files[name]?.let { file -> file.first to describeElf(file) }
+        }
         val obb = files.values.firstOrNull {
             it.first.matches(Regex("main\\.[0-9]+\\.com\\.rockstargames\\.gtasa\\.obb", RegexOption.IGNORE_CASE))
         }?.first
@@ -321,8 +323,11 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
             append("Análise preliminar: " + visited + " itens examinados")
             if (truncated || pending.isNotEmpty()) append(" (limite de busca atingido)")
             append("\nlibGTASA.so: " + describeElf(gta))
-            append("\nBibliotecas auxiliares encontradas: ")
-            append(if (companions.isEmpty()) "nenhuma das bibliotecas conhecidas" else companions.joinToString(", "))
+            append("\nBibliotecas auxiliares e arquitetura: ")
+            append(
+                if (companions.isEmpty()) "nenhuma das bibliotecas conhecidas"
+                else companions.joinToString(", ") { (name, architecture) -> "$name ($architecture)" }
+            )
             append("\nOBB: " + (obb ?: "não encontrado"))
             append("\nArquivos de dados soltos: ")
             append(if (dataFiles.isEmpty()) "nenhum dos nomes conhecidos" else dataFiles.joinToString(", "))
@@ -330,9 +335,9 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
             append(if (gta == null) {
                 "Não encontrei libGTASA.so. Confira se selecionou a pasta correta ou uma pasta extraída do APK."
             } else {
-                "A presença e a arquitetura foram verificadas apenas para libGTASA.so. Isso não confirma GTA 2.10, integridade, dependências ou inicialização do motor."
+                "O cabeçalho e a arquitetura foram verificados para libGTASA.so e para as bibliotecas auxiliares listadas. Isso não confirma GTA 2.10, integridade, dependências ou inicialização do motor."
             })
-            append("\nNenhum arquivo foi enviado; somente os primeiros 20 bytes da biblioteca principal foram lidos.")
+            append("\nNenhum arquivo foi enviado; somente os primeiros 20 bytes de cada biblioteca verificada foram lidos.")
         }
     }.getOrElse { "Não consegui verificar essa pasta: " + (it.message ?: "acesso indisponível") + ". Confira a permissão e tente selecionar novamente." }
 }

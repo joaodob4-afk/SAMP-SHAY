@@ -287,7 +287,7 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
                 var total = 0
                 while (total < header.size) {
                     val count = stream.read(header, total, header.size - total)
-                    if (count < 0) break
+                    if (count <= 0) break
                     total += count
                 }
                 total

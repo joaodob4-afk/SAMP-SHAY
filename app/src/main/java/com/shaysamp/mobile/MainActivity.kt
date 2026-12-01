@@ -279,7 +279,15 @@ private fun inspectGameFolder(context: Context, treeUri: Uri): String {
         fun describeElf(file: Pair<String, Uri>?): String {
             if (file == null) return "não encontrado"
             val header = ByteArray(20)
-            val bytesRead = resolver.openInputStream(file.second)?.use { it.read(header) } ?: 0
+            val bytesRead = resolver.openInputStream(file.second)?.use { stream ->
+                var total = 0
+                while (total < header.size) {
+                    val count = stream.read(header, total, header.size - total)
+                    if (count < 0) break
+                    total += count
+                }
+                total
+            } ?: 0
             if (bytesRead < header.size ||
                 header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
                 header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()

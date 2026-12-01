@@ -1,0 +1,56 @@
+name: Android ARM32 build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "arm32/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android native toolchain
+        run: sdkmanager "ndk;26.2.11394342" "cmake;3.22.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build ARM32 debug APK
+        run: bash ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK contains ARM32 only
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/'
+          if unzip -Z1 "$APK" | grep -Eq '^lib/(arm64-v8a|x86|x86_64)/'; then
+            echo "Unexpected non-ARM32 native libraries found in APK"
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: samp-shay-arm32-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
